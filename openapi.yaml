@@ -1,0 +1,460 @@
+openapi: 3.0.3
+info:
+  title: Trama demo API
+  version: 0.1.0
+  description: >
+    A small API that follows the data protocol of Trama. Records are flat
+    objects, a list is "items" with "_meta.pagination", an error is "error"
+    with "fields" on a validation failure, and the token travels in the
+    "token" header.
+servers:
+  - url: http://127.0.0.1:4324
+security:
+  - token: []
+paths:
+  /auth/login:
+    post:
+      summary: Sign in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/me:
+    get:
+      summary: Confirm the token and identify the person
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/refresh:
+    post:
+      summary: Exchange the token for a new one
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      summary: End the session
+      responses:
+        '204': { description: The session is over }
+        '401': { $ref: '#/components/responses/Error' }
+  /customers:
+    get:
+      summary: List customers
+      parameters:
+        - { name: name, in: query, schema: { type: string }, description: Part of the name }
+        - { name: email, in: query, schema: { type: string }, description: Part of the email address }
+        - { name: city, in: query, schema: { type: string }, description: Part of the city }
+        - { name: blocked, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: group, in: query, schema: { type: string }, description: The id of a group }
+        - { name: order_by, in: query, schema: { type: string, enum: [name, email, city, created_at] } }
+        - { $ref: '#/components/parameters/OrderDir' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of customers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, _meta]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Customer' }
+                  _meta: { $ref: '#/components/schemas/ListMeta' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Create a customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Customer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /customers/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      summary: One customer
+      responses:
+        '200': { $ref: '#/components/responses/Customer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      summary: Change what the body carries of a customer
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Customer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete a customer that has no orders
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /customers/{id}/block:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      summary: Block a customer
+      responses:
+        '200': { $ref: '#/components/responses/Customer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /customers/{id}/unblock:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      summary: Unblock a customer
+      responses:
+        '200': { $ref: '#/components/responses/Customer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /orders:
+    get:
+      summary: List orders
+      parameters:
+        - { name: number, in: query, schema: { type: string }, description: Part of the number }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OrderStatus' } }
+        - { name: customer, in: query, schema: { type: string }, description: The id of a customer }
+        - { name: placed_from, in: query, schema: { type: string, format: date } }
+        - { name: placed_to, in: query, schema: { type: string, format: date } }
+        - { name: order_by, in: query, schema: { type: string, enum: [number, status, total, placed_at] } }
+        - { $ref: '#/components/parameters/OrderDir' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, _meta]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+                  _meta: { $ref: '#/components/schemas/ListMeta' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /orders/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      summary: One order
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      summary: Change the status of an order
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { $ref: '#/components/schemas/OrderStatus' }
+      responses:
+        '200': { $ref: '#/components/responses/Order' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /orders/{id}/items:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      summary: The items of an order, never cut in pages
+      responses:
+        '200':
+          description: Every item of the order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/OrderItem' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /orders/{id}/items/{item}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: item, in: path, required: true, schema: { type: string } }
+    get:
+      summary: One item of an order
+      responses:
+        '200':
+          description: The item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderItem' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /groups:
+    get:
+      summary: Every group of customers, never cut in pages
+      responses:
+        '200':
+          description: Every group
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reference' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /_demo/reset:
+    post:
+      summary: Put every record back to the starting data and end every session
+      security: []
+      responses:
+        '204': { description: Done }
+components:
+  securitySchemes:
+    token:
+      type: apiKey
+      in: header
+      name: token
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    IfMatch:
+      name: If-Match
+      in: header
+      description: The "_meta.version" the record had when it was read. A different one answers 409.
+      schema: { type: string }
+    OrderDir:
+      name: order_dir
+      in: query
+      schema: { type: string, enum: [asc, desc] }
+    Page:
+      name: page
+      in: query
+      description: Starts at 1
+      schema: { type: integer, minimum: 1 }
+    PageSize:
+      name: page_size
+      in: query
+      description: 25 when absent, 100 at most
+      schema: { type: integer, minimum: 1 }
+  responses:
+    Session:
+      description: The session
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Session' }
+    Customer:
+      description: The customer
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Customer' }
+    Order:
+      description: The order
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Order' }
+    Error:
+      description: An error, with a message ready to be shown
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Session:
+      type: object
+      required: [token, expires_at, user, scopes]
+      additionalProperties: false
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+        user:
+          type: object
+          required: [id, name, email]
+          additionalProperties: false
+          properties:
+            id: { type: string }
+            name: { type: string }
+            email: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+    Reference:
+      type: object
+      required: [id, label]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        label: { type: string }
+    RecordMeta:
+      type: object
+      required: [version, can]
+      additionalProperties: false
+      properties:
+        version: { type: string }
+        can:
+          type: object
+          required: [update, delete]
+          additionalProperties: false
+          properties:
+            update: { type: boolean }
+            delete: { type: boolean }
+    ListMeta:
+      type: object
+      required: [pagination, can]
+      additionalProperties: false
+      properties:
+        pagination:
+          type: object
+          required: [total, page, page_size, total_pages]
+          additionalProperties: false
+          properties:
+            total: { type: integer }
+            page: { type: integer }
+            page_size: { type: integer }
+            total_pages: { type: integer }
+        can:
+          type: object
+          required: [create]
+          additionalProperties: false
+          properties:
+            create: { type: boolean }
+    Customer:
+      type: object
+      required: [id, name, email, blocked, billing_address, group, created_at, _meta]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        blocked: { type: boolean }
+        billing_address:
+          type: object
+          required: [zip_code, street, city]
+          additionalProperties: false
+          properties:
+            zip_code: { type: string }
+            street: { type: string }
+            city: { type: string }
+        group:
+          nullable: true
+          allOf:
+            - { $ref: '#/components/schemas/Reference' }
+        created_at: { type: string, format: date-time }
+        _meta: { $ref: '#/components/schemas/RecordMeta' }
+    CustomerInput:
+      type: object
+      description: What a form has. A creation needs the name and the email.
+      properties:
+        name: { type: string }
+        email: { type: string }
+        blocked: { type: boolean }
+        billing_address:
+          type: object
+          properties:
+            zip_code: { type: string }
+            street: { type: string }
+            city: { type: string }
+        group:
+          type: string
+          nullable: true
+          description: The id of a group
+    OrderStatus:
+      type: string
+      enum: [pending, paid, shipped, delivered, cancelled]
+    Order:
+      type: object
+      required: [id, number, status, total, placed_at, customer, _meta]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        number: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        total: { $ref: '#/components/schemas/Money' }
+        placed_at: { type: string, format: date-time }
+        customer: { $ref: '#/components/schemas/Reference' }
+        _meta: { $ref: '#/components/schemas/RecordMeta' }
+    OrderItem:
+      type: object
+      required: [id, product, quantity, unit_price, total]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        product: { type: string }
+        quantity: { type: integer }
+        unit_price: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+    Money:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      description: An amount as text with two decimals, never a float
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error: { type: string }
+        fields:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }

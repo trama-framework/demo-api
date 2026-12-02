@@ -1,0 +1,45 @@
+{
+    "name": "trama/demo-api",
+    "description": "A small API that follows the data protocol of Trama, for demos and for development.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.5",
+        "ext-pdo_sqlite": "*"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "laravel/pint": "^1.25",
+        "league/openapi-psr7-validator": "^0.22",
+        "nyholm/psr7": "^1.8",
+        "pestphp/pest": "^5.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "DemoApi\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "DemoApi\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "format": "pint",
+        "format:check": "pint --test",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "test": "pest",
+        "check": [
+            "@format:check",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable"
+}

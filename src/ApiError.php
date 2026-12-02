@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DemoApi;
+
+use RuntimeException;
+
+/**
+ * An answer that is an error. The message is written for the person in front
+ * of the screen, and is shown as it is.
+ */
+final class ApiError extends RuntimeException
+{
+    /**
+     * @param  array<string, list<string>>  $fields
+     */
+    public function __construct(
+        public readonly int $status,
+        string $message,
+        public readonly array $fields = [],
+    ) {
+        parent::__construct($message);
+    }
+
+    public static function unauthenticated(): self
+    {
+        return new self(401, 'Your session has expired. Sign in again.');
+    }
+
+    public static function forbidden(string $message): self
+    {
+        return new self(403, $message);
+    }
+
+    public static function notFound(string $what): self
+    {
+        return new self(404, "This {$what} does not exist.");
+    }
+
+    public static function conflict(string $what): self
+    {
+        return new self(409, "This {$what} was changed by someone else. Reload it and try again.");
+    }
+
+    /**
+     * @param  array<string, list<string>>  $fields
+     */
+    public static function invalid(array $fields): self
+    {
+        return new self(422, 'The submitted data is invalid.', $fields);
+    }
+
+    public function response(): Response
+    {
+        $body = ['error' => $this->getMessage()];
+
+        if ($this->fields !== []) {
+            $body['fields'] = $this->fields;
+        }
+
+        return Response::json($body, $this->status);
+    }
+}

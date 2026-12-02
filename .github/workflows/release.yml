@@ -1,0 +1,50 @@
+name: Release
+
+# A tag like v0.1.0 on main publishes the image ghcr.io/trama-framework/demo-api
+# with that version and as "latest". The image is never pushed by hand.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  release:
+    name: Publish the image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The tag is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Check
+        run: |
+          docker compose build php
+          docker compose run --rm php composer install --no-interaction --no-progress
+          docker compose run --rm php composer check
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: The version, without the "v"
+        id: version
+        run: echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: api
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/trama-framework/demo-api:${{ steps.version.outputs.number }}
+            ghcr.io/trama-framework/demo-api:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/trama-framework/demo-api
+            org.opencontainers.image.description=A small API that follows the data protocol of Trama
+            org.opencontainers.image.licenses=MIT

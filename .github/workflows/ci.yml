@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker compose build php
+      - name: Install
+        run: docker compose run --rm php composer install --no-interaction --no-progress
+      - name: Formatting, static analysis and tests
+        run: docker compose run --rm php composer check
+
+  image:
+    name: The image answers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the API
+        run: docker compose up -d --build api
+      - name: A list needs a session, and the description is served
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4324/customers)" = 401 \
+              && curl -fs http://127.0.0.1:4324/openapi.yaml | grep -q '^openapi:' && exit 0
+            sleep 2
+          done
+          docker compose logs api
+          exit 1

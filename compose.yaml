@@ -1,0 +1,21 @@
+# Local environment of the demo API. It answers on http://127.0.0.1:4324
+name: trama-demo-api
+
+services:
+  api:
+    build:
+      context: .
+      target: api
+    ports:
+      - "127.0.0.1:4324:4324"
+
+  php:
+    build:
+      context: .
+      target: dev
+    volumes:
+      - .:/app
+      - composer-cache:/tmp/composer
+
+volumes:
+  composer-cache:
