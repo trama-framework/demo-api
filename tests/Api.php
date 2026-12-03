@@ -81,7 +81,17 @@ final class Api
     /** A call to an address that the description does not have, so nothing is checked. */
     public function undescribed(string $method, string $path): Response
     {
-        return $this->app->handle(new Request($method, $path, [], array_filter(['token' => $this->token])));
+        return $this->app->handle(new Request($method, $path, [], $this->authorization()));
+    }
+
+    /**
+     * A call with exactly these headers, names in lower case. Nothing is checked.
+     *
+     * @param  array<string, string>  $headers
+     */
+    public function withHeaders(string $method, string $path, array $headers): Response
+    {
+        return $this->app->handle(new Request($method, $path, [], $headers));
     }
 
     /**
@@ -90,13 +100,21 @@ final class Api
      */
     private function send(string $method, string $path, array $query = [], array $body = [], ?string $version = null): Response
     {
-        $headers = array_filter(['token' => $this->token, 'if-match' => $version === null ? null : "\"{$version}\""]);
+        $headers = array_filter([...$this->authorization(), 'if-match' => $version === null ? null : "\"{$version}\""]);
 
         $response = $this->app->handle(new Request($method, $path, $query, $headers, new Input($body)));
 
         $this->matchesTheDescription($method, $path, $response);
 
         return $response;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function authorization(): array
+    {
+        return $this->token === null ? [] : ['authorization' => "Bearer {$this->token}"];
     }
 
     private function matchesTheDescription(string $method, string $path, Response $response): void
@@ -109,7 +127,7 @@ final class Api
             new OperationAddress($template, strtolower($method)),
             new PsrResponse(
                 $response->status,
-                $response->body === null ? [] : ['Content-Type' => 'application/json'],
+                $response->body === null ? [] : ['Content-Type' => $response->contentType],
                 $response->body === null ? null : json_encode($response->body, JSON_THROW_ON_ERROR),
             ),
         );

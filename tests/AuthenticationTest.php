@@ -4,6 +4,28 @@ declare(strict_types=1);
 
 use DemoApi\Seed;
 
+it('answers an error as a problem, with its own content type', function (): void {
+    $answer = api()->get('/auth/me');
+
+    expect($answer->status)->toBe(401)
+        ->and($answer->contentType)->toBe('application/problem+json')
+        ->and($answer->body)->toBe([
+            'type' => 'about:blank',
+            'title' => 'Unauthorized',
+            'status' => 401,
+            'detail' => 'Your session has expired. Sign in again.',
+        ]);
+});
+
+it('does not read a token that is not a bearer token', function (): void {
+    $api = api()->as('ana@example.com');
+    $token = (string) $api->get('/auth/me')->body['token'];
+
+    expect($api->withHeaders('GET', '/auth/me', ['token' => $token])->status)->toBe(401)
+        ->and($api->withHeaders('GET', '/auth/me', ['authorization' => $token])->status)->toBe(401)
+        ->and($api->withHeaders('GET', '/auth/me', ['authorization' => "Bearer {$token}"])->status)->toBe(200);
+});
+
 it('signs a person in and says who they are', function (): void {
     $api = api();
 
@@ -22,7 +44,7 @@ it('refuses a wrong password with a message to show', function (): void {
     $answer = api()->post('/auth/login', ['email' => 'ana@example.com', 'password' => 'wrong']);
 
     expect($answer->status)->toBe(401)
-        ->and($answer->body)->toBe(['error' => 'The email or the password is not correct.']);
+        ->and($answer->body['detail'])->toBe('The email or the password is not correct.');
 });
 
 it('answers 401 without a token, with an unknown one and with an expired one', function (): void {
@@ -57,5 +79,5 @@ it('denies what the scopes of a person do not cover', function (): void {
         ->and($api->get('/customers/1')->body['_meta']['can'])->toBe(['update' => false, 'delete' => false])
         ->and($api->put('/customers/1', ['name' => 'Someone'])->status)->toBe(403)
         ->and($api->delete('/customers/1')->status)->toBe(403)
-        ->and($api->put('/customers/1', ['name' => 'Someone'])->body['error'])->toContain('customers.write');
+        ->and($api->put('/customers/1', ['name' => 'Someone'])->body['detail'])->toContain('customers.write');
 });

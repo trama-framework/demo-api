@@ -66,7 +66,7 @@ it('says what a list can be sorted by when asked for something else', function (
     $answer = api()->as('ana@example.com')->get('/customers', ['order_by' => 'shoe_size']);
 
     expect($answer->status)->toBe(400)
-        ->and($answer->body['error'])->toContain('name, email, city, created_at');
+        ->and($answer->body['detail'])->toContain('name, email, city, created_at');
 });
 
 it('shows one customer as a flat record', function (): void {
@@ -91,7 +91,7 @@ it('has customers without a group', function (): void {
 it('answers 404 for a customer that does not exist', function (): void {
     $answer = api()->as('ana@example.com')->get('/customers/9999');
 
-    expect($answer->status)->toBe(404)->and($answer->body)->toBe(['error' => 'This customer does not exist.']);
+    expect($answer->status)->toBe(404)->and($answer->body)->toBe(['type' => 'about:blank', 'title' => 'Not Found', 'status' => 404, 'detail' => 'This customer does not exist.']);
 });
 
 it('creates a customer and answers the whole record', function (): void {
@@ -122,8 +122,11 @@ it('says what is wrong with each field, nested ones with a dot', function (): vo
 
     expect($answer->status)->toBe(422)
         ->and($answer->body)->toBe([
-            'error' => 'The submitted data is invalid.',
-            'fields' => [
+            'type' => 'about:blank',
+            'title' => 'Unprocessable Content',
+            'status' => 422,
+            'detail' => 'The submitted data is invalid.',
+            'errors' => [
                 'name' => ['Enter the name of the customer.'],
                 'email' => ['Another customer already uses this email address.'],
                 'billing_address.zip_code' => ['Write the zip code as 1234-567.'],
@@ -187,7 +190,7 @@ it('deletes a customer that has no orders', function (): void {
 it('refuses to delete a customer with orders, and says why', function (): void {
     $answer = api()->as('ana@example.com')->delete('/customers/1');
 
-    expect($answer->status)->toBe(422)->and($answer->body['error'])->toContain('cannot be deleted');
+    expect($answer->status)->toBe(422)->and($answer->body['detail'])->toContain('cannot be deleted');
 });
 
 it('blocks and unblocks a customer as business operations', function (): void {

@@ -1,12 +1,12 @@
 openapi: 3.0.3
 info:
   title: Trama demo API
-  version: 0.1.0
+  version: 0.2.0
   description: >
     A small API that follows the data protocol of Trama. Records are flat
-    objects, a list is "items" with "_meta.pagination", an error is "error"
-    with "fields" on a validation failure, and the token travels in the
-    "token" header.
+    objects, a list is "items" with "_meta.pagination", an error is a problem
+    of RFC 9457 with "errors" on a validation failure, and the token travels
+    as "Authorization: Bearer".
 servers:
   - url: http://127.0.0.1:4324
 security:
@@ -270,9 +270,8 @@ paths:
 components:
   securitySchemes:
     token:
-      type: apiKey
-      in: header
-      name: token
+      type: http
+      scheme: bearer
   parameters:
     Id:
       name: id
@@ -315,9 +314,9 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Order' }
     Error:
-      description: An error, with a message ready to be shown
+      description: An error, with a message ready to be shown in "detail"
       content:
-        application/json:
+        application/problem+json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
     Session:
@@ -449,11 +448,14 @@ components:
       description: An amount as text with two decimals, never a float
     Error:
       type: object
-      required: [error]
+      required: [type, title, status, detail]
       additionalProperties: false
       properties:
-        error: { type: string }
-        fields:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        errors:
           type: object
           additionalProperties:
             type: array

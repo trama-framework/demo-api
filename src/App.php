@@ -28,6 +28,14 @@ final readonly class App
         }
     }
 
+    /** The token of "Authorization: Bearer <token>", or null when it is not there. */
+    private function bearerToken(Request $request): ?string
+    {
+        $header = $request->header('Authorization') ?? '';
+
+        return preg_match('/^Bearer +(\S+)$/i', $header, $found) === 1 ? $found[1] : null;
+    }
+
     private function route(Request $request): Response
     {
         $method = $request->method;
@@ -48,7 +56,7 @@ final readonly class App
             return Response::json($this->sessions->login($request->body)->toArray());
         }
 
-        $session = $this->sessions->current($request->header('token'));
+        $session = $this->sessions->current($this->bearerToken($request));
 
         return match (true) {
             $method === 'GET' && $path === '/auth/me' => Response::json($session->toArray()),

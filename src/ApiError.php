@@ -7,11 +7,22 @@ namespace DemoApi;
 use RuntimeException;
 
 /**
- * An answer that is an error. The message is written for the person in front
- * of the screen, and is shown as it is.
+ * An answer that is an error, in the format of RFC 9457. The message is
+ * written for the person in front of the screen, and is shown as it is: it
+ * travels as "detail".
  */
 final class ApiError extends RuntimeException
 {
+    /** With the type "about:blank", the title is the name of the status. */
+    private const array TITLES = [
+        400 => 'Bad Request',
+        401 => 'Unauthorized',
+        403 => 'Forbidden',
+        404 => 'Not Found',
+        409 => 'Conflict',
+        422 => 'Unprocessable Content',
+    ];
+
     /**
      * @param  array<string, list<string>>  $fields
      */
@@ -53,12 +64,17 @@ final class ApiError extends RuntimeException
 
     public function response(): Response
     {
-        $body = ['error' => $this->getMessage()];
+        $body = [
+            'type' => 'about:blank',
+            'title' => self::TITLES[$this->status] ?? 'Error',
+            'status' => $this->status,
+            'detail' => $this->getMessage(),
+        ];
 
         if ($this->fields !== []) {
-            $body['fields'] = $this->fields;
+            $body['errors'] = $this->fields;
         }
 
-        return Response::json($body, $this->status);
+        return Response::problem($body, $this->status);
     }
 }

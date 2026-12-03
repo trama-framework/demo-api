@@ -49,7 +49,7 @@ it('changes the status of an order, and not of a cancelled one', function (): vo
 
     expect($api->put('/orders/1', ['status' => 'paid'])->body['status'])->toBe('paid')
         ->and($api->put('/orders/1', ['status' => 'lost'])->status)->toBe(422)
-        ->and($api->put('/orders/5', ['status' => 'paid'])->body['fields'])->toBe(['status' => ['A cancelled order cannot be opened again.']]);
+        ->and($api->put('/orders/5', ['status' => 'paid'])->body['errors'])->toBe(['status' => ['A cancelled order cannot be opened again.']]);
 });
 
 it('lists the items of an order without pages, and shows one', function (): void {
@@ -83,5 +83,5 @@ it('lists every group without pages', function (): void {
 it('answers 404 for an address that does not exist', function (): void {
     $answer = api()->as('ana@example.com')->undescribed('GET', '/nothing');
 
-    expect($answer->status)->toBe(404)->and($answer->body)->toBe(['error' => 'There is nothing at GET /nothing.']);
+    expect($answer->status)->toBe(404)->and($answer->body['detail'])->toBe('There is nothing at GET /nothing.');
 });

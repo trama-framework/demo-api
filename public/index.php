@@ -54,6 +54,6 @@ $response = $app->handle(new Request(
 http_response_code($response->status);
 
 if ($response->body !== null) {
-    header('Content-Type: application/json');
+    header("Content-Type: {$response->contentType}");
     echo json_encode($response->body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }

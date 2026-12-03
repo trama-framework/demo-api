@@ -27,10 +27,10 @@ curl -X POST http://127.0.0.1:4324/auth/login \
   -d '{"email": "ana@example.com", "password": "trama-demo"}'
 ```
 
-The answer has a `token`. It goes in the `token` header of every other call:
+The answer has a `token`. It goes in the `Authorization` header of every other call:
 
 ```sh
-curl 'http://127.0.0.1:4324/customers?name=ada&order_by=name&page_size=5' -H 'token: <token>'
+curl 'http://127.0.0.1:4324/customers?name=ada&order_by=name&page_size=5' -H 'Authorization: Bearer <token>'
 ```
 
 ## What it has
@@ -64,7 +64,7 @@ curl 'http://127.0.0.1:4324/customers?name=ada&order_by=name&page_size=5' -H 'to
 | List parameters | `order_by`, `order_dir`, `page`, `page_size`. Any other name is a filter. An unknown filter is ignored |
 | A write | `POST` answers `201`, `PUT` answers `200`, both with the whole record. `DELETE` answers `204` |
 | Conflict | Send `If-Match` with the `_meta.version` that was read. If the record changed, the answer is `409` |
-| An error | `{"error": "..."}`, with a message ready to be shown. A `422` adds `fields`, a list of messages for each name, nested names with a dot |
+| An error | A problem of RFC 9457, as `application/problem+json`: `type`, `title`, `status`, and `detail` with a message ready to be shown. A `422` adds `errors`, a list of messages for each name, nested names with a dot |
 | Status codes | `401` no valid session, `403` not allowed, `404` not found, `409` conflict, `422` not valid |
 | Money | Text with two decimals, `"129.90"` |
 
