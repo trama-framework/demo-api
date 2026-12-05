@@ -70,6 +70,7 @@ final readonly class App
     {
         $customers = new Customers($this->database);
         $orders = new Orders($this->database);
+        $events = new Events($this->database);
 
         $segments = explode('/', trim($path, '/'));
         $shape = $method.' /'.implode('/', array_map(
@@ -92,6 +93,7 @@ final readonly class App
             'GET /orders/{id}/items' => ['orders.read', fn () => $orders->items($id)],
             'GET /orders/{id}/items/{id}' => ['orders.read', fn () => $orders->showItem($id, $segments[3])],
             'GET /groups' => ['groups.read', fn () => $this->groups()],
+            'GET /events' => ['events.read', fn () => $events->list($request)],
             default => throw new ApiError(404, "There is nothing at {$method} {$path}."),
         };
 

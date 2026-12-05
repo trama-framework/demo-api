@@ -19,7 +19,7 @@ To work on it instead, clone this repository and run `make api`.
 | Email | Password | Scopes | For |
 |---|---|---|---|
 | `ana@example.com` | `trama-demo` | `*` | Everything |
-| `rui@example.com` | `trama-demo` | `customers.read`, `orders.read`, `groups.read` | Seeing what a `403` looks like |
+| `rui@example.com` | `trama-demo` | `customers.read`, `orders.read`, `groups.read`, `events.read` | Seeing what a `403` looks like |
 
 ```sh
 curl -X POST http://127.0.0.1:4324/auth/login \
@@ -52,6 +52,7 @@ curl 'http://127.0.0.1:4324/customers?name=ada&order_by=name&page_size=5' -H 'Au
 | `PUT /orders/{id}` | Changes the status. A cancelled order cannot be opened again | `orders.write` |
 | `GET /orders/{id}/items`, `/items/{item}` | The items of an order, never cut in pages | `orders.read` |
 | `GET /groups` | The three groups of customers, never cut in pages | `groups.read` |
+| `GET /events` | 180 events: what happened to customers, newest first. Paginated by cursor, with `page_size` and `cursor`. No filters and no sorting | `events.read` |
 | `POST /_demo/reset` | Puts every record back to the starting data and ends every session. For tests | None |
 
 ## The protocol, in short
@@ -62,6 +63,7 @@ curl 'http://127.0.0.1:4324/customers?name=ada&order_by=name&page_size=5' -H 'Au
 | A reference | Read as `{"id", "label"}`, written as the id: `"group": "3"` |
 | A list | `items`, and `_meta.pagination` with `total`, `page`, `page_size`, `total_pages` when it has pages |
 | List parameters | `order_by`, `order_dir`, `page`, `page_size`. Any other name is a filter. An unknown filter is ignored |
+| A list by cursor | `_meta.pagination` with `next_cursor`, `previous_cursor` and `page_size`, and no total. A request with no `cursor` answers the first page, whatever else it sends: a `page` is ignored. Any other page is asked for with the `cursor` the list gave, as it came. `next_cursor` is null on the last page, `previous_cursor` on the first |
 | A write | `POST` answers `201`, `PUT` answers `200`, both with the whole record. `DELETE` answers `204` |
 | Conflict | Send `If-Match` with the `_meta.version` that was read. If the record changed, the answer is `409` |
 | An error | A problem of RFC 9457, as `application/problem+json`: `type`, `title`, `status`, and `detail` with a message ready to be shown. A `422` adds `errors`, a list of messages for each name, nested names with a dot |
@@ -95,13 +97,15 @@ Everything runs in Docker.
 |---|---|
 | `openapi.yaml` | The description of the API. Every answer in the tests is checked against it |
 | `src/App.php` | The addresses and the scope each one needs |
-| `src/Customers.php`, `src/Orders.php` | The resources |
+| `src/Customers.php`, `src/Orders.php`, `src/Events.php` | The resources |
 | `src/Seed.php` | The starting data. Nothing in it is random |
 | `src/Schema.php` | The tables |
 
 ## Versions
 
 A version is a tag like `v0.1.0` on `main`. Pushing the tag runs the check and publishes the image `ghcr.io/trama-framework/demo-api` with that version and as `latest`.
+
+The number follows the framework this API serves: the middle one is the version of the framework being worked on, and the last one counts the publications made while it is. While the framework works on `0.2.0`, this API is `0.2.1`, `0.2.2` and so on.
 
 ## License
 

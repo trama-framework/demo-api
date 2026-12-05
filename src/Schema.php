@@ -12,6 +12,7 @@ final readonly class Schema
     public static function statements(): array
     {
         return [
+            'DROP TABLE IF EXISTS events',
             'DROP TABLE IF EXISTS order_items',
             'DROP TABLE IF EXISTS orders',
             'DROP TABLE IF EXISTS customers',
@@ -67,6 +68,14 @@ final readonly class Schema
                 product TEXT NOT NULL,
                 quantity INTEGER NOT NULL,
                 unit_price_cents INTEGER NOT NULL
+            )',
+
+            'CREATE TABLE events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL,
+                description TEXT NOT NULL,
+                customer_id INTEGER NOT NULL REFERENCES customers (id),
+                happened_at TEXT NOT NULL
             )',
         ];
     }

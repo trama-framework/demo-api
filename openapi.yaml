@@ -1,10 +1,11 @@
 openapi: 3.0.3
 info:
   title: Trama demo API
-  version: 0.2.0
+  version: 0.2.1
   description: >
     A small API that follows the data protocol of Trama. Records are flat
-    objects, a list is "items" with "_meta.pagination", an error is a problem
+    objects, a list is "items" with "_meta.pagination", in numbered pages or,
+    for the events, by cursor, an error is a problem
     of RFC 9457 with "errors" on a validation failure, and the token travels
     as "Authorization: Bearer".
 servers:
@@ -261,6 +262,44 @@ paths:
                     items: { $ref: '#/components/schemas/Reference' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /events:
+    get:
+      summary: What happened to customers, newest first, paginated by cursor
+      description: >
+        A request with no "cursor" answers the first page, whatever else it
+        sends: a "page" is ignored, since this list has no page numbers. Any
+        other page is asked for with the cursor the list gave.
+      parameters:
+        - { $ref: '#/components/parameters/PageSize' }
+        - name: cursor
+          in: query
+          description: >
+            The "next_cursor" or the "previous_cursor" of a page this list gave,
+            sent back as it came. Absent for the first page. One this list did
+            not give answers 400.
+          schema: { type: string }
+      responses:
+        '200':
+          description: A page of events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, _meta]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Event' }
+                  _meta:
+                    type: object
+                    required: [pagination]
+                    additionalProperties: false
+                    properties:
+                      pagination: { $ref: '#/components/schemas/CursorPagination' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /_demo/reset:
     post:
       summary: Put every record back to the starting data and end every session
@@ -432,6 +471,27 @@ components:
         placed_at: { type: string, format: date-time }
         customer: { $ref: '#/components/schemas/Reference' }
         _meta: { $ref: '#/components/schemas/RecordMeta' }
+    CursorPagination:
+      type: object
+      description: Where the next and the previous pages are. There is no total and no page number.
+      required: [next_cursor, previous_cursor, page_size]
+      additionalProperties: false
+      properties:
+        next_cursor: { type: string, nullable: true, description: Null on the last page }
+        previous_cursor: { type: string, nullable: true, description: Null on the first page }
+        page_size: { type: integer }
+    Event:
+      type: object
+      required: [id, kind, description, customer, happened_at]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [customer.created, customer.updated, customer.blocked, customer.unblocked]
+        description: { type: string, description: A sentence ready to be shown }
+        customer: { $ref: '#/components/schemas/Reference' }
+        happened_at: { type: string, format: date-time }
     OrderItem:
       type: object
       required: [id, product, quantity, unit_price, total]

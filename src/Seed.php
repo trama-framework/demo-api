@@ -36,6 +36,15 @@ final readonly class Seed
 
     private const array STATUSES = ['pending', 'paid', 'shipped', 'delivered', 'cancelled'];
 
+    /** What can happen to a customer, and how the log tells it. */
+    private const array EVENTS = [
+        ['customer.updated', 'The email address of %s was changed.'],
+        ['customer.blocked', '%s was blocked.'],
+        ['customer.updated', 'The billing address of %s was changed.'],
+        ['customer.unblocked', '%s was unblocked.'],
+        ['customer.updated', '%s was moved to another group.'],
+    ];
+
     public function __construct(private Database $database) {}
 
     public function write(): void
@@ -44,13 +53,14 @@ final readonly class Seed
         $this->groups();
         $this->customers();
         $this->orders();
+        $this->events();
     }
 
     private function users(): void
     {
         $people = [
             ['Ana Souza', 'ana@example.com', ['*']],
-            ['Rui Lima', 'rui@example.com', ['customers.read', 'orders.read', 'groups.read']],
+            ['Rui Lima', 'rui@example.com', ['customers.read', 'orders.read', 'groups.read', 'events.read']],
         ];
 
         foreach ($people as [$name, $email, $scopes]) {
@@ -129,6 +139,31 @@ final readonly class Seed
                     ['order_id' => $order, 'product' => $product, 'quantity' => $quantity, 'price' => $price],
                 );
             }
+        }
+    }
+
+    /** The log starts with every customer being created, and goes on with what happened to them. */
+    private function events(): void
+    {
+        $names = [];
+
+        foreach ($this->database->all('SELECT id, name FROM customers ORDER BY id') as $customer) {
+            $names[$customer->integer('id')] = $customer->string('name');
+        }
+
+        for ($index = 0; $index < 180; $index++) {
+            $customer = $index < 64 ? $index + 1 : $index * 11 % 64 + 1;
+            [$kind, $sentence] = $index < 64 ? ['customer.created', '%s was created.'] : self::EVENTS[$index % 5];
+
+            $this->database->write(
+                'INSERT INTO events (kind, description, customer_id, happened_at) VALUES (:kind, :description, :customer_id, :happened_at)',
+                [
+                    'kind' => $kind,
+                    'description' => sprintf($sentence, $names[$customer] ?? ''),
+                    'customer_id' => $customer,
+                    'happened_at' => $index < 64 ? $this->moment($index * 5, $index) : $this->moment(320 + intdiv($index - 64, 3), ($index - 64) % 3 * 3),
+                ],
+            );
         }
     }
 
